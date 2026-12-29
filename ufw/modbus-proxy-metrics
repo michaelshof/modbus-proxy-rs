@@ -1,0 +1,4 @@
+[Modbus Proxy Metrics]
+title=modbus-proxy-rs Prometheus metrics
+description=Prometheus scrape endpoint for modbus-proxy-rs (/metrics)
+ports=9090/tcp
