@@ -12,6 +12,9 @@ pub struct Config {
     /// Pause after each upstream exchange before the next request. Default 0.
     #[serde(default)]
     pub gap_ms: u64,
+    /// Close a client that sends no request for this long. `0` disables. Default 0.
+    #[serde(default)]
+    pub idle_timeout_ms: u64,
     #[serde(default = "default_log_level")]
     pub log_level: String,
     /// Opt-in Prometheus scrape endpoint. Omit to disable.
@@ -35,6 +38,9 @@ pub struct DeviceConfig {
     /// Overrides global `gap_ms` when set.
     #[serde(default)]
     pub gap_ms: Option<u64>,
+    /// Overrides global `idle_timeout_ms` when set. `0` disables idle close.
+    #[serde(default)]
+    pub idle_timeout_ms: Option<u64>,
 }
 
 fn default_timeout_ms() -> u64 {
@@ -133,8 +139,10 @@ devices:
         assert_eq!(cfg.devices[0].name, "inverter-1");
         assert_eq!(cfg.timeout_ms, 3000);
         assert_eq!(cfg.gap_ms, 0);
+        assert_eq!(cfg.idle_timeout_ms, 0);
         assert!(cfg.devices[0].timeout_ms.is_none());
         assert!(cfg.devices[0].gap_ms.is_none());
+        assert!(cfg.devices[0].idle_timeout_ms.is_none());
         assert_eq!(cfg.log_level, "info");
         assert!(cfg.metrics.is_none());
     }
@@ -253,5 +261,67 @@ devices:
         let yaml = format!("{}\nmetrics:\n  bind: \"127.0.0.1:9090\"\n", valid_yaml());
         let cfg = Config::parse(&yaml).unwrap();
         assert_eq!(cfg.metrics.unwrap().bind, "127.0.0.1:9090");
+    }
+
+    #[test]
+    fn idle_timeout_defaults_to_zero() {
+        let cfg = Config::parse(valid_yaml()).unwrap();
+        assert_eq!(cfg.idle_timeout_ms, 0);
+        assert!(cfg.devices[0].idle_timeout_ms.is_none());
+    }
+
+    #[test]
+    fn global_idle_timeout_applies_when_device_omits_it() {
+        let yaml = format!("{}\nidle_timeout_ms: 15000\n", valid_yaml());
+        let cfg = Config::parse(&yaml).unwrap();
+        assert_eq!(cfg.idle_timeout_ms, 15000);
+        assert!(cfg.devices[0].idle_timeout_ms.is_none());
+        assert_eq!(
+            cfg.devices[0]
+                .idle_timeout_ms
+                .unwrap_or(cfg.idle_timeout_ms),
+            15000
+        );
+    }
+
+    #[test]
+    fn device_idle_timeout_overrides_global() {
+        let yaml = r#"
+devices:
+  - name: inverter-1
+    bind: "0.0.0.0:5020"
+    remote: "192.168.1.10:502"
+    idle_timeout_ms: 5000
+idle_timeout_ms: 15000
+"#;
+        let cfg = Config::parse(yaml).unwrap();
+        assert_eq!(cfg.devices[0].idle_timeout_ms, Some(5000));
+        assert_eq!(
+            cfg.devices[0]
+                .idle_timeout_ms
+                .unwrap_or(cfg.idle_timeout_ms),
+            5000
+        );
+    }
+
+    #[test]
+    fn device_idle_timeout_zero_disables_global() {
+        let yaml = r#"
+devices:
+  - name: inverter-1
+    bind: "0.0.0.0:5020"
+    remote: "192.168.1.10:502"
+    idle_timeout_ms: 0
+idle_timeout_ms: 15000
+"#;
+        let cfg = Config::parse(yaml).unwrap();
+        assert_eq!(cfg.idle_timeout_ms, 15000);
+        assert_eq!(cfg.devices[0].idle_timeout_ms, Some(0));
+        assert_eq!(
+            cfg.devices[0]
+                .idle_timeout_ms
+                .unwrap_or(cfg.idle_timeout_ms),
+            0
+        );
     }
 }

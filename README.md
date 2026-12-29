@@ -40,6 +40,7 @@ devices:
 
 timeout_ms: 3000
 gap_ms: 0
+idle_timeout_ms: 0
 log_level: info
 
 # metrics:
@@ -54,6 +55,7 @@ log_level: info
 | `remote`     | Upstream Modbus TCP device (`host:port`)              |
 | `timeout_ms` | Per-request upstream timeout in ms (global default `3000`). Set on a device to override. |
 | `gap_ms`     | Pause after each upstream exchange before the next request (global default `0`). Set on a device to override. |
+| `idle_timeout_ms` | Close a client that sends no request for this long (global default `0` = disabled). Set on a device to override; `0` disables a non-zero global. |
 | `log_level`  | Tracing filter, e.g. `info`, `debug` (default `info`) |
 | `metrics`    | Optional Prometheus scrape config (see below)         |
 

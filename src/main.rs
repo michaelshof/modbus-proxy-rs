@@ -45,6 +45,7 @@ async fn main() -> Result<()> {
         devices = cfg.devices.len(),
         timeout_ms = cfg.timeout_ms,
         gap_ms = cfg.gap_ms,
+        idle_timeout_ms = cfg.idle_timeout_ms,
         "starting modbus-proxy-rs"
     );
 
@@ -81,9 +82,10 @@ async fn main() -> Result<()> {
     for device in cfg.devices {
         let timeout_ms = device.timeout_ms.unwrap_or(cfg.timeout_ms);
         let gap_ms = device.gap_ms.unwrap_or(cfg.gap_ms);
+        let idle_timeout_ms = device.idle_timeout_ms.unwrap_or(cfg.idle_timeout_ms);
         let device_cancel = cancel.clone();
         handles.push(tokio::spawn(async move {
-            device::spawn_device(device, timeout_ms, gap_ms, device_cancel).await;
+            device::spawn_device(device, timeout_ms, gap_ms, idle_timeout_ms, device_cancel).await;
         }));
     }
 
